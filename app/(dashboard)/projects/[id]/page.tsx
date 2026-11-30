@@ -300,7 +300,7 @@ export default function ProjectDetailPage() {
     )
 
     try {
-      await fetch(`/api/projects/${projectId}/milestones/${milestone.id}`, {
+      const res = await fetch(`/api/projects/${projectId}/milestones/${milestone.id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -308,8 +308,14 @@ export default function ProjectDetailPage() {
           completed_at: newCompleted ? new Date().toISOString() : null,
         }),
       })
+      if (!res.ok) {
+        // Revert on HTTP error
+        setMilestones(prev =>
+          prev.map(m => (m.id === milestone.id ? milestone : m))
+        )
+      }
     } catch {
-      // Revert on error
+      // Revert on network error
       setMilestones(prev =>
         prev.map(m => (m.id === milestone.id ? milestone : m))
       )
@@ -1088,3 +1094,4 @@ export default function ProjectDetailPage() {
     </div>
   )
 }
+
