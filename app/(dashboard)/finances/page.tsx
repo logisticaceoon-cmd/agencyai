@@ -190,6 +190,18 @@ export default function FinancesPage() {
   const [showClientModal, setShowClientModal] = useState<{ categoryId: string | null } | null>(null)
   const [editingClient, setEditingClient] = useState<FinanceClient | null>(null)
   const [closingClient, setClosingClient] = useState<FinanceClient | null>(null)
+  const [paymentDropdown, setPaymentDropdown] = useState<string | null>(null)
+
+  // Close payment dropdown when clicking outside
+  useEffect(() => {
+    if (!paymentDropdown) return
+    const handler = (e: MouseEvent) => {
+      const target = e.target as HTMLElement
+      if (!target.closest('[data-payment-dropdown]')) setPaymentDropdown(null)
+    }
+    document.addEventListener('mousedown', handler)
+    return () => document.removeEventListener('mousedown', handler)
+  }, [paymentDropdown])
   const [deletingClient, setDeletingClient] = useState<FinanceClient | null>(null)
   const [deleteMode, setDeleteMode] = useState<'this' | 'next'>('this')
   const [menuOpen, setMenuOpen] = useState<string | null>(null)
@@ -549,6 +561,34 @@ export default function FinancesPage() {
       body: JSON.stringify({ month, year, ...data }),
     })
     setClosingClient(null); fetchData(true); setChartKey(k => k+1)
+  }
+
+  // ═══ Payment Status helpers ═══
+
+  function getPaymentStatusInfo(status?: string) {
+    if (status === 'paid')    return { bg: '#dcfce7', color: '#16a34a', border: '#86efac', label: 'Abono 100%' }
+    if (status === 'partial') return { bg: '#fef9c3', color: '#a16207', border: '#fde047', label: 'Abono 50%' }
+    return { bg: '#fee2e2', color: '#dc2626', border: '#fca5a5', label: 'Sin abonar' }
+  }
+
+  async function handleUpdatePaymentStatus(clientId: string, newStatus: string) {
+    const rec = getMonthlyRecord(clientId)
+    const fc = financeClients.find(c => c.id === clientId)
+    const payload = {
+      month, year,
+      billed_amount: (rec && Number(rec.billed_amount) > 0) ? rec.billed_amount : (fc?.contract_cost ?? 0),
+      commission_amount: rec ? rec.commission_amount : 0,
+      currency: rec ? rec.currency : (fc?.currency ?? 'USD'),
+      status: newStatus,
+      notes: rec?.notes ?? null,
+    }
+    await fetch(`/api/finances/finance-clients/${clientId}/monthly`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    })
+    setPaymentDropdown(null)
+    fetchData(true)
   }
 
   // ═══ Payroll & Expense handlers ═══
@@ -1071,11 +1111,29 @@ export default function FinancesPage() {
                             <tr key={c.id} style={{ background: idx % 2 === 0 ? '#ffffff' : '#fafafa', borderBottom: '1px solid #f1f5f9' }}>
                               <td style={{ padding: '10px 8px', textAlign: 'center', fontSize: '12px', fontWeight: 700, color: '#94a3b8' }}>{idx + 1}</td>
                               <td style={{ padding: '10px 8px', fontSize: '14px', fontWeight: 700, color: '#0f172a', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.client_name}</td>
-                              <td style={{ padding: '10px 8px', textAlign: 'right', fontFamily: 'monospace', fontSize: '14px', color: '#334155' }}>{sym}{((rec && Number(rec.billed_amount) > 0) ? Number(rec.billed_amount) : Number(c.contract_cost)).toLocaleString(undefined, {maximumFractionDigits: 0})}</td>
+                              <td style={{ padding: '10px 8px', textAlign: 'right', fontSize: '14px', color: '#334155', position: 'relative' }}>
+                                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '3px' }}>
+                                  <span style={{ fontWeight: 600, fontSize: '14px', color: '#334155' }}>{sym}{((rec && Number(rec.billed_amount) > 0) ? Number(rec.billed_amount) : Number(c.contract_cost)).toLocaleString(undefined, {maximumFractionDigits: 0})}</span>
+                                  <div style={{ position: 'relative' }}>
+                                    <button data-payment-dropdown onClick={() => setPaymentDropdown(paymentDropdown === c.id ? null : c.id)} style={{ background: (rec?.status === 'paid' ? '#dcfce7' : rec?.status === 'partial' ? '#fef9c3' : '#fee2e2'), color: (rec?.status === 'paid' ? '#16a34a' : rec?.status === 'partial' ? '#a16207' : '#dc2626'), border: `1px solid ${rec?.status === 'paid' ? '#86efac' : rec?.status === 'partial' ? '#fde047' : '#fca5a5'}`, borderRadius: '999px', padding: '1px 7px', fontSize: '10px', fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap', display: 'flex', alignItems: 'center', gap: '3px' }}>
+                                      <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: (rec?.status === 'paid' ? '#16a34a' : rec?.status === 'partial' ? '#a16207' : '#dc2626'), display: 'inline-block' }} />
+                                      {rec?.status === 'paid' ? 'Abono 100%' : rec?.status === 'partial' ? 'Abono 50%' : 'Sin abonar'}
+                                    </button>
+                                    {paymentDropdown === c.id && (
+                                      <div style={{ position: 'absolute', right: 0, top: '100%', marginTop: '4px', background: '#fff', border: '1px solid #e2e8f0', borderRadius: '8px', boxShadow: '0 4px 12px rgba(0,0,0,0.1)', zIndex: 50, minWidth: '130px', overflow: 'hidden' }}>
+                                        {(['paid', 'partial', 'pending'] as const).map(s => {
+                                          const info = getPaymentStatusInfo(s)
+                                          return <button key={s} onClick={() => handleUpdatePaymentStatus(c.id, s)} style={{ width: '100%', textAlign: 'left', padding: '8px 12px', fontSize: '12px', fontWeight: 600, color: info.color, background: rec?.status === s ? info.bg : '#fff', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '8px', boxSizing: 'border-box' }}><span style={{ width: '8px', height: '8px', borderRadius: '50%', background: info.color, display: 'inline-block', flexShrink: 0 }} />{info.label}</button>
+                                        })}
+                                      </div>
+                                    )}
+                                  </div>
+                                </div>
+                              </td>
                               <td style={{ padding: '10px 8px', textAlign: 'right' }}>{rec && Number(rec.commission_amount) > 0 ? <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '4px' }}><span style={{ background: '#dcfce7', color: '#16a34a', padding: '2px 8px', borderRadius: '999px', fontSize: '12px', fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{sym}{Number(rec.commission_amount).toLocaleString(undefined, {maximumFractionDigits: 0})}</span><button onClick={() => setClosingClient(c)} style={{ background: '#f0fdf4', color: '#16a34a', padding: '2px 5px', borderRadius: '4px', border: '1px solid #bbf7d0', cursor: 'pointer', fontSize: '10px' }}>✏️</button></div> : <button onClick={() => setClosingClient(c)} style={{ background: '#fefce8', color: '#ca8a04', padding: '3px 7px', borderRadius: '4px', border: '1px solid #fde68a', cursor: 'pointer', fontSize: '10px', fontWeight: 600, whiteSpace: 'nowrap' }}>💰 Comisión</button>}</td>
                               <td style={{ padding: '10px 8px', textAlign: 'center' }}><span style={{ background: '#f1f5f9', color: '#475569', padding: '3px 10px', borderRadius: '999px', fontSize: '11px', fontWeight: 700 }}>{c.accounts_count}</span></td>
-                              <td style={{ padding: '10px 8px', textAlign: 'center', fontFamily: 'monospace', fontSize: '12px', color: '#64748b' }}>{c.start_date ? new Date(c.start_date + 'T12:00:00').toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '-'}</td>
-                              <td style={{ padding: '10px 8px', textAlign: 'right', fontFamily: 'monospace', fontSize: '14px', fontWeight: 700, color: '#16a34a' }}>{sym}{(((rec && Number(rec.billed_amount) > 0) ? Number(rec.billed_amount) : Number(c.contract_cost)) + (rec ? Number(rec.commission_amount) : 0)).toLocaleString(undefined, {maximumFractionDigits: 0})}</td>
+                              <td style={{ padding: '10px 8px', textAlign: 'center', fontSize: '12px', color: '#64748b' }}>{c.start_date ? new Date(c.start_date + 'T12:00:00').toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '-'}</td>
+                              <td style={{ padding: '10px 8px', textAlign: 'right', fontSize: '14px', fontWeight: 700, color: '#16a34a' }}>{sym}{(((rec && Number(rec.billed_amount) > 0) ? Number(rec.billed_amount) : Number(c.contract_cost)) + (rec ? Number(rec.commission_amount) : 0)).toLocaleString(undefined, {maximumFractionDigits: 0})}</td>
                               <td style={{ padding: '10px 8px', textAlign: 'center' }}>{c.assigned_to ? <span style={{ background: c.assigned_to.toUpperCase().includes('RAFA') ? '#eff6ff' : '#fff7ed', color: c.assigned_to.toUpperCase().includes('RAFA') ? '#1d4ed8' : '#c2410c', borderRadius: '4px', padding: '3px 8px', fontSize: '10px', fontWeight: 700 }}>{c.assigned_to.toUpperCase().split(' ')[0]}</span> : <span style={{ color: '#cbd5e1' }}>—</span>}</td>
                               <td style={{ padding: '10px 8px', verticalAlign: 'top' }}>{c.observations ? <div title={c.observations} style={{ background: '#dcfce7', color: '#166534', padding: '4px 8px', borderRadius: '4px', fontSize: '12px', lineHeight: '1.5', width: '100%', display: 'block', wordBreak: 'break-word' }}>{c.observations}</div> : <span style={{ color: '#cbd5e1' }}>—</span>}</td>
                               <td style={{ padding: '10px 8px', textAlign: 'center' }}>
@@ -1232,15 +1290,36 @@ export default function FinancesPage() {
                                         </a>
                                       )}
                                     </td>
-                                    <td style={{ padding: '10px 8px', textAlign: 'right', fontFamily: 'monospace', fontSize: '14px', color: '#334155' }}>{(() => { const rec = getMonthlyRecord(c.id); return <>{sym}{((rec && Number(rec.billed_amount) > 0) ? Number(rec.billed_amount) : Number(c.contract_cost)).toLocaleString(undefined, {maximumFractionDigits: 0})}</>; })()}</td>
+                                    <td style={{ padding: '10px 8px', textAlign: 'right', fontSize: '14px', color: '#334155', position: 'relative' }}>{(() => {
+                                      const rec = getMonthlyRecord(c.id)
+                                      return (
+                                        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '3px' }}>
+                                          <span style={{ fontWeight: 600, fontSize: '14px', color: '#334155' }}>{sym}{((rec && Number(rec.billed_amount) > 0) ? Number(rec.billed_amount) : Number(c.contract_cost)).toLocaleString(undefined, {maximumFractionDigits: 0})}</span>
+                                          <div style={{ position: 'relative' }}>
+                                            <button data-payment-dropdown onClick={() => setPaymentDropdown(paymentDropdown === c.id ? null : c.id)} style={{ background: (rec?.status === 'paid' ? '#dcfce7' : rec?.status === 'partial' ? '#fef9c3' : '#fee2e2'), color: (rec?.status === 'paid' ? '#16a34a' : rec?.status === 'partial' ? '#a16207' : '#dc2626'), border: `1px solid ${rec?.status === 'paid' ? '#86efac' : rec?.status === 'partial' ? '#fde047' : '#fca5a5'}`, borderRadius: '999px', padding: '1px 7px', fontSize: '10px', fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap', display: 'flex', alignItems: 'center', gap: '3px' }}>
+                                              <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: (rec?.status === 'paid' ? '#16a34a' : rec?.status === 'partial' ? '#a16207' : '#dc2626'), display: 'inline-block' }} />
+                                              {rec?.status === 'paid' ? 'Abono 100%' : rec?.status === 'partial' ? 'Abono 50%' : 'Sin abonar'}
+                                            </button>
+                                            {paymentDropdown === c.id && (
+                                              <div style={{ position: 'absolute', right: 0, top: '100%', marginTop: '4px', background: '#fff', border: '1px solid #e2e8f0', borderRadius: '8px', boxShadow: '0 4px 12px rgba(0,0,0,0.1)', zIndex: 50, minWidth: '130px', overflow: 'hidden' }}>
+                                                {(['paid', 'partial', 'pending'] as const).map(s => {
+                                                  const info = getPaymentStatusInfo(s)
+                                                  return <button key={s} onClick={() => handleUpdatePaymentStatus(c.id, s)} style={{ width: '100%', textAlign: 'left', padding: '8px 12px', fontSize: '12px', fontWeight: 600, color: info.color, background: rec?.status === s ? info.bg : '#fff', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '8px', boxSizing: 'border-box' }}><span style={{ width: '8px', height: '8px', borderRadius: '50%', background: info.color, display: 'inline-block', flexShrink: 0 }} />{info.label}</button>
+                                                })}
+                                              </div>
+                                            )}
+                                          </div>
+                                        </div>
+                                      )
+                                    })()}</td>
                                     <td style={{ padding: '10px 8px', textAlign: 'right' }}>{(() => { const mr = getMonthlyRecord(c.id); return mr && Number(mr.commission_amount) > 0 ? <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '4px' }}><span style={{ background: '#dcfce7', color: '#16a34a', padding: '2px 8px', borderRadius: '999px', fontSize: '12px', fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{sym}{Number(mr.commission_amount).toLocaleString(undefined, {maximumFractionDigits: 0})}</span><button onClick={() => setClosingClient(c)} style={{ background: '#f0fdf4', color: '#16a34a', padding: '2px 5px', borderRadius: '4px', border: '1px solid #bbf7d0', cursor: 'pointer', fontSize: '10px' }}>✏️</button></div> : <button onClick={() => setClosingClient(c)} style={{ background: '#fefce8', color: '#ca8a04', padding: '3px 7px', borderRadius: '4px', border: '1px solid #fde68a', cursor: 'pointer', fontSize: '10px', fontWeight: 600, whiteSpace: 'nowrap' }}>💰 Comisión</button>; })()}</td>
                                     <td style={{ padding: '10px 8px', textAlign: 'center' }}>
                                       <span style={{ background: '#f1f5f9', color: '#475569', padding: '3px 10px', borderRadius: '999px', fontSize: '11px', fontWeight: 700 }}>{c.accounts_count}</span>
                                     </td>
-                                    <td style={{ padding: '10px 8px', textAlign: 'center', fontFamily: 'monospace', fontSize: '12px', color: '#64748b' }}>
+                                    <td style={{ padding: '10px 8px', textAlign: 'center', fontSize: '12px', color: '#64748b' }}>
                                       {c.start_date ? new Date(c.start_date + 'T12:00:00').toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '-'}
                                     </td>
-                                    <td style={{ padding: '10px 8px', textAlign: 'right', fontFamily: 'monospace', fontSize: '14px', fontWeight: 700, color: '#16a34a' }}>
+                                    <td style={{ padding: '10px 8px', textAlign: 'right', fontSize: '14px', fontWeight: 700, color: '#16a34a' }}>
                                       {(() => {
                                         const rec = getMonthlyRecord(c.id)
                                         const feeAmt = (rec && Number(rec.billed_amount) > 0) ? Number(rec.billed_amount) : Number(c.contract_cost)
@@ -1382,11 +1461,29 @@ export default function FinancesPage() {
                             <tr key={c.id} style={{ background: isDeleted ? '#f8fafc' : idx % 2 === 0 ? '#ffffff' : '#fafafa', borderBottom: '1px solid #f1f5f9', opacity: isDeleted ? 0.7 : 1 }}>
                               <td style={{ padding: '10px 8px', textAlign: 'center', fontSize: '12px', fontWeight: 700, color: '#94a3b8' }}>{idx + 1}</td>
                               <td style={{ padding: '10px 8px', fontSize: '14px', fontWeight: 700, color: '#0f172a', textDecoration: isDeleted ? 'line-through' : 'none', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.client_name}{isDeleted && <span style={{ marginLeft: '6px', fontSize: '10px', background: '#e2e8f0', color: '#64748b', padding: '1px 6px', borderRadius: '4px' }}>Eliminado</span>}</td>
-                              <td style={{ padding: '10px 8px', textAlign: 'right', fontFamily: 'monospace', fontSize: '14px', color: '#334155' }}>{sym}{((rec && Number(rec.billed_amount) > 0) ? Number(rec.billed_amount) : Number(c.contract_cost)).toLocaleString(undefined, {maximumFractionDigits: 0})}</td>
+                              <td style={{ padding: '10px 8px', textAlign: 'right', fontSize: '14px', color: '#334155', position: 'relative' }}>
+                                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '3px' }}>
+                                  <span style={{ fontWeight: 600, fontSize: '14px', color: '#334155' }}>{sym}{((rec && Number(rec.billed_amount) > 0) ? Number(rec.billed_amount) : Number(c.contract_cost)).toLocaleString(undefined, {maximumFractionDigits: 0})}</span>
+                                  <div style={{ position: 'relative' }}>
+                                    <button data-payment-dropdown onClick={() => setPaymentDropdown(paymentDropdown === c.id ? null : c.id)} style={{ background: (rec?.status === 'paid' ? '#dcfce7' : rec?.status === 'partial' ? '#fef9c3' : '#fee2e2'), color: (rec?.status === 'paid' ? '#16a34a' : rec?.status === 'partial' ? '#a16207' : '#dc2626'), border: `1px solid ${rec?.status === 'paid' ? '#86efac' : rec?.status === 'partial' ? '#fde047' : '#fca5a5'}`, borderRadius: '999px', padding: '1px 7px', fontSize: '10px', fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap', display: 'flex', alignItems: 'center', gap: '3px' }}>
+                                      <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: (rec?.status === 'paid' ? '#16a34a' : rec?.status === 'partial' ? '#a16207' : '#dc2626'), display: 'inline-block' }} />
+                                      {rec?.status === 'paid' ? 'Abono 100%' : rec?.status === 'partial' ? 'Abono 50%' : 'Sin abonar'}
+                                    </button>
+                                    {paymentDropdown === c.id && (
+                                      <div style={{ position: 'absolute', right: 0, top: '100%', marginTop: '4px', background: '#fff', border: '1px solid #e2e8f0', borderRadius: '8px', boxShadow: '0 4px 12px rgba(0,0,0,0.1)', zIndex: 50, minWidth: '130px', overflow: 'hidden' }}>
+                                        {(['paid', 'partial', 'pending'] as const).map(s => {
+                                          const info = getPaymentStatusInfo(s)
+                                          return <button key={s} onClick={() => handleUpdatePaymentStatus(c.id, s)} style={{ width: '100%', textAlign: 'left', padding: '8px 12px', fontSize: '12px', fontWeight: 600, color: info.color, background: rec?.status === s ? info.bg : '#fff', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '8px', boxSizing: 'border-box' }}><span style={{ width: '8px', height: '8px', borderRadius: '50%', background: info.color, display: 'inline-block', flexShrink: 0 }} />{info.label}</button>
+                                        })}
+                                      </div>
+                                    )}
+                                  </div>
+                                </div>
+                              </td>
                               <td style={{ padding: '10px 8px', textAlign: 'right' }}>{rec && Number(rec.commission_amount) > 0 ? <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '4px' }}><span style={{ background: '#dcfce7', color: '#16a34a', padding: '2px 8px', borderRadius: '999px', fontSize: '12px', fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{sym}{Number(rec.commission_amount).toLocaleString(undefined, {maximumFractionDigits: 0})}</span><button onClick={() => setClosingClient(c)} style={{ background: '#f0fdf4', color: '#16a34a', padding: '2px 5px', borderRadius: '4px', border: '1px solid #bbf7d0', cursor: 'pointer', fontSize: '10px' }}>✏️</button></div> : <button onClick={() => setClosingClient(c)} style={{ background: '#fefce8', color: '#ca8a04', padding: '3px 7px', borderRadius: '4px', border: '1px solid #fde68a', cursor: 'pointer', fontSize: '10px', fontWeight: 600, whiteSpace: 'nowrap' }}>💰 Comisión</button>}</td>
                               <td style={{ padding: '10px 8px', textAlign: 'center' }}><span style={{ background: '#f1f5f9', color: '#475569', padding: '3px 10px', borderRadius: '999px', fontSize: '11px', fontWeight: 700 }}>{c.accounts_count}</span></td>
-                              <td style={{ padding: '10px 8px', textAlign: 'center', fontFamily: 'monospace', fontSize: '12px', color: '#64748b' }}>{c.start_date ? new Date(c.start_date + 'T12:00:00').toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '-'}</td>
-                              <td style={{ padding: '10px 8px', textAlign: 'right', fontFamily: 'monospace', fontSize: '14px', fontWeight: 700, color: '#16a34a' }}>{sym}{(((rec && Number(rec.billed_amount) > 0) ? Number(rec.billed_amount) : Number(c.contract_cost)) + (rec ? Number(rec.commission_amount) : 0)).toLocaleString(undefined, {maximumFractionDigits: 0})}</td>
+                              <td style={{ padding: '10px 8px', textAlign: 'center', fontSize: '12px', color: '#64748b' }}>{c.start_date ? new Date(c.start_date + 'T12:00:00').toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '-'}</td>
+                              <td style={{ padding: '10px 8px', textAlign: 'right', fontSize: '14px', fontWeight: 700, color: '#16a34a' }}>{sym}{(((rec && Number(rec.billed_amount) > 0) ? Number(rec.billed_amount) : Number(c.contract_cost)) + (rec ? Number(rec.commission_amount) : 0)).toLocaleString(undefined, {maximumFractionDigits: 0})}</td>
                               <td style={{ padding: '10px 8px', textAlign: 'center' }}>{c.assigned_to ? <span style={{ background: c.assigned_to.toUpperCase().includes('RAFA') ? '#eff6ff' : '#fff7ed', color: c.assigned_to.toUpperCase().includes('RAFA') ? '#1d4ed8' : '#c2410c', borderRadius: '4px', padding: '3px 8px', fontSize: '10px', fontWeight: 700 }}>{c.assigned_to.toUpperCase().split(' ')[0]}</span> : <span style={{ color: '#cbd5e1' }}>—</span>}</td>
                               <td style={{ padding: '10px 8px', verticalAlign: 'top' }}>{c.observations ? <div title={c.observations} style={{ background: '#dcfce7', color: '#166534', padding: '4px 8px', borderRadius: '4px', fontSize: '12px', lineHeight: '1.5', width: '100%', display: 'block', wordBreak: 'break-word' }}>{c.observations}</div> : <span style={{ color: '#cbd5e1' }}>—</span>}</td>
                               <td style={{ padding: '10px 8px', textAlign: 'center' }}>
@@ -1472,8 +1569,8 @@ export default function FinancesPage() {
                               </div>
                             </td>
                             <td style={{ padding: '10px 10px', textAlign: 'center', fontSize: '12px', color: '#64748b', fontWeight: 600 }}>{cc.length}</td>
-                            <td style={{ padding: '10px 14px', textAlign: 'right', fontFamily: 'monospace', fontSize: '14px', color: '#334155' }}>${catFee.toLocaleString(undefined, {maximumFractionDigits: 0})}</td>
-                            <td style={{ padding: '10px 14px', textAlign: 'right', fontFamily: 'monospace', fontSize: '14px', fontWeight: 700, color: '#0f172a' }}>${catTotal.toLocaleString(undefined, {maximumFractionDigits: 0})}</td>
+                            <td style={{ padding: '10px 14px', textAlign: 'right', fontSize: '14px', color: '#334155' }}>${catFee.toLocaleString(undefined, {maximumFractionDigits: 0})}</td>
+                            <td style={{ padding: '10px 14px', textAlign: 'right', fontSize: '14px', fontWeight: 700, color: '#0f172a' }}>${catTotal.toLocaleString(undefined, {maximumFractionDigits: 0})}</td>
                             <td style={{ padding: '10px 14px', textAlign: 'right' }}>
                               <div style={{ display: 'flex', alignItems: 'center', gap: '6px', justifyContent: 'flex-end' }}>
                                 <div style={{ width: '52px', height: '5px', background: '#f1f5f9', borderRadius: '999px', overflow: 'hidden' }}>
@@ -1502,8 +1599,8 @@ export default function FinancesPage() {
                               </div>
                             </td>
                             <td style={{ padding: '10px 10px', textAlign: 'center', fontSize: '12px', color: '#64748b', fontWeight: 600 }}>{uc.length}</td>
-                            <td style={{ padding: '10px 14px', textAlign: 'right', fontFamily: 'monospace', fontSize: '14px', color: '#334155' }}>${ucFee.toLocaleString(undefined, {maximumFractionDigits: 0})}</td>
-                            <td style={{ padding: '10px 14px', textAlign: 'right', fontFamily: 'monospace', fontSize: '14px', fontWeight: 700, color: '#0f172a' }}>${ucTotal.toLocaleString(undefined, {maximumFractionDigits: 0})}</td>
+                            <td style={{ padding: '10px 14px', textAlign: 'right', fontSize: '14px', color: '#334155' }}>${ucFee.toLocaleString(undefined, {maximumFractionDigits: 0})}</td>
+                            <td style={{ padding: '10px 14px', textAlign: 'right', fontSize: '14px', fontWeight: 700, color: '#0f172a' }}>${ucTotal.toLocaleString(undefined, {maximumFractionDigits: 0})}</td>
                             <td style={{ padding: '10px 14px', textAlign: 'right' }}>
                               <div style={{ display: 'flex', alignItems: 'center', gap: '6px', justifyContent: 'flex-end' }}>
                                 <div style={{ width: '52px', height: '5px', background: '#f1f5f9', borderRadius: '999px', overflow: 'hidden' }}>
@@ -1520,8 +1617,8 @@ export default function FinancesPage() {
                       <tr style={{ background: '#0f172a' }}>
                         <td style={{ padding: '11px 14px', fontSize: '11px', fontWeight: 800, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.05em' }}>TOTAL</td>
                         <td style={{ padding: '11px 10px', textAlign: 'center', color: '#64748b', fontSize: '12px', fontWeight: 700 }}>{activeClients.length}</td>
-                        <td style={{ padding: '11px 14px', textAlign: 'right', fontFamily: 'monospace', fontSize: '14px', fontWeight: 700, color: '#e2e8f0' }}>${totalBilled.toLocaleString(undefined, {maximumFractionDigits: 0})}</td>
-                        <td style={{ padding: '11px 14px', textAlign: 'right', fontFamily: 'monospace', fontSize: '14px', fontWeight: 800, color: '#f0fdf4' }}>${totalBilled.toLocaleString(undefined, {maximumFractionDigits: 0})}</td>
+                        <td style={{ padding: '11px 14px', textAlign: 'right', fontSize: '14px', fontWeight: 700, color: '#e2e8f0' }}>${totalBilled.toLocaleString(undefined, {maximumFractionDigits: 0})}</td>
+                        <td style={{ padding: '11px 14px', textAlign: 'right', fontSize: '14px', fontWeight: 800, color: '#f0fdf4' }}>${totalBilled.toLocaleString(undefined, {maximumFractionDigits: 0})}</td>
                         <td style={{ padding: '11px 14px', textAlign: 'right', color: '#64748b', fontSize: '12px', fontWeight: 700 }}>100%</td>
                       </tr>
                     </tfoot>
@@ -2615,4 +2712,5 @@ function FormField({ label, name, type = 'text', ...props }: { label: string; na
 function LoadingSkeleton() {
   return <div className="p-4 space-y-2">{[1, 2, 3].map(i => <div key={i} className="h-12 bg-slate-100 rounded animate-pulse" />)}</div>
 }
+
 
