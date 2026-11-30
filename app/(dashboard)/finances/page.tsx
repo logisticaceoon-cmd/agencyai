@@ -438,8 +438,8 @@ export default function FinancesPage() {
     try {
       if (editingClient) {
         if (mode === 'this_month') {
-          // Only create/update monthly record
-          const res = await fetch(`/api/finances/finance-clients/${editingClient.id}/monthly`, {
+          // Update monthly record (fee override for this month only)
+          const resM = await fetch(`/api/finances/finance-clients/${editingClient.id}/monthly`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -451,11 +451,32 @@ export default function FinancesPage() {
               notes: `Override ${MONTHS[month - 1]} ${year}`,
             }),
           })
-          if (!res.ok) {
-            const j = await res.json().catch(() => ({ error: 'Error desconocido' }))
+          if (!resM.ok) {
+            const j = await resM.json().catch(() => ({ error: 'Error desconocido' }))
             alert('Error al guardar cambios del mes: ' + (j.error || res.statusText))
             return
           }
+          // Also save non-financial metadata (traficker, observaciones, cuentas, etc.)
+          await fetch(`/api/finances/finance-clients/${editingClient.id}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              category_id: editingClient.category_id,
+              client_name: editingClient.client_name,
+              company_name: editingClient.company_name,
+              assigned_to: data.assigned_to,
+              contract_cost: editingClient.contract_cost,
+              commission_percent: editingClient.commission_percent,
+              commission_amount: editingClient.commission_amount,
+              currency: editingClient.currency,
+              total_amount: editingClient.total_amount,
+              cancelled_amount: editingClient.cancelled_amount,
+              accounts_count: data.accounts_count,
+              start_date: editingClient.start_date,
+              status: data.status,
+              observations: data.observations,
+            }),
+          })
           clientId = editingClient.id
         } else {
           const res = await fetch(`/api/finances/finance-clients/${editingClient.id}`, {
@@ -574,6 +595,30 @@ export default function FinancesPage() {
   async function handleUpdatePaymentStatus(clientId: string, newStatus: string) {
     const rec = getMonthlyRecord(clientId)
     const fc = financeClients.find(c => c.id === clientId)
+
+    // Optimistic update — UI changes immediately
+    setMonthlyRecords(prev => {
+      const idx = prev.findIndex(r => r.client_id === clientId && r.month === month && r.year === year)
+      if (idx >= 0) {
+        const updated = [...prev]
+        updated[idx] = { ...updated[idx], status: newStatus }
+        return updated
+      }
+      return [...prev, {
+        id: '_optimistic_' + clientId,
+        client_id: clientId,
+        month,
+        year,
+        billed_amount: Number(fc?.contract_cost ?? 0),
+        commission_amount: 0,
+        currency: fc?.currency ?? 'USD',
+        status: newStatus,
+        notes: null,
+        closed_at: null,
+      }]
+    })
+    setPaymentDropdown(null)
+
     const payload = {
       month, year,
       billed_amount: (rec && Number(rec.billed_amount) > 0) ? rec.billed_amount : (fc?.contract_cost ?? 0),
@@ -582,13 +627,27 @@ export default function FinancesPage() {
       status: newStatus,
       notes: rec?.notes ?? null,
     }
-    await fetch(`/api/finances/finance-clients/${clientId}/monthly`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    })
-    setPaymentDropdown(null)
-    fetchData(true)
+
+    try {
+      const res = await fetch(`/api/finances/finance-clients/${clientId}/monthly`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      })
+      if (!res.ok) {
+        const j = await res.json().catch(() => ({}))
+        alert('Error al guardar estado: ' + (j.error || res.statusText))
+        await fetchData(true)
+        return
+      }
+    } catch (err) {
+      console.error('handleUpdatePaymentStatus error:', err)
+      alert('Error de red al actualizar estado de pago')
+      await fetchData(true)
+      return
+    }
+
+    await fetchData(true)
   }
 
   // ═══ Payroll & Expense handlers ═══
