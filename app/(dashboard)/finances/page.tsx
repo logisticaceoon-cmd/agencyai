@@ -388,17 +388,19 @@ export default function FinancesPage() {
 
   async function handleSaveCategory(data: { name: string; description: string; color: string; icon: string }) {
     if (editingCategory) {
-      await fetch(`/api/finances/categories/${editingCategory.id}`, {
+      const res = await fetch(`/api/finances/categories/${editingCategory.id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ ...data, position: editingCategory.position }),
       })
+      if (!res.ok) { alert('Error al guardar categoría'); return }
     } else {
-      await fetch('/api/finances/categories', {
+      const res = await fetch('/api/finances/categories', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ ...data, position: categories.length }),
       })
+      if (!res.ok) { alert('Error al crear categoría'); return }
     }
     setShowCategoryModal(false); setEditingCategory(null); fetchData()
   }
@@ -457,7 +459,7 @@ export default function FinancesPage() {
             return
           }
           // Also save non-financial metadata (traficker, observaciones, cuentas, etc.)
-          await fetch(`/api/finances/finance-clients/${editingClient.id}`, {
+          const resMeta = await fetch(`/api/finances/finance-clients/${editingClient.id}`, {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -477,6 +479,7 @@ export default function FinancesPage() {
               observations: data.observations,
             }),
           })
+          if (!resMeta.ok) console.error('resMeta error:', resMeta.status)
           clientId = editingClient.id
         } else {
           const res = await fetch(`/api/finances/finance-clients/${editingClient.id}`, {
@@ -515,7 +518,8 @@ export default function FinancesPage() {
         const fd = new FormData()
         fd.append('file', pdfFile)
         fd.append('client_id', clientId)
-        await fetch('/api/finances/finance-clients/upload', { method: 'POST', body: fd })
+        const resUpload = await fetch('/api/finances/finance-clients/upload', { method: 'POST', body: fd })
+        if (!resUpload.ok) { alert('Error al subir contrato PDF'); return }
       }
     } catch (err) {
       console.error('Error in handleSaveClient:', err)
@@ -560,7 +564,7 @@ export default function FinancesPage() {
   }
 
   async function handleRestoreClient(c: FinanceClient) {
-    await fetch(`/api/finances/finance-clients/${c.id}`, {
+    const res = await fetch(`/api/finances/finance-clients/${c.id}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -572,15 +576,21 @@ export default function FinancesPage() {
         contract_pdf_name: c.contract_pdf_name, deleted_at: null,
       }),
     })
+    if (!res.ok) { alert('Error al restaurar cliente'); return }
     fetchData()
   }
 
   async function handleCloseMonth(clientId: string, data: { billed_amount: number; commission_amount: number; currency: string; status: string; notes: string }) {
-    await fetch(`/api/finances/finance-clients/${clientId}/monthly`, {
+    const res = await fetch(`/api/finances/finance-clients/${clientId}/monthly`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ month, year, ...data }),
     })
+    if (!res.ok) {
+      const j = await res.json().catch(() => ({}))
+      alert('Error al cerrar mes: ' + (j.error || res.statusText))
+      return
+    }
     setClosingClient(null); fetchData(true); setChartKey(k => k+1)
   }
 
@@ -655,7 +665,7 @@ export default function FinancesPage() {
   async function handleCreatePayroll(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
     const fd = new FormData(e.currentTarget)
-    await fetch('/api/finances/payroll', {
+    const resPayroll = await fetch('/api/finances/payroll', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -666,6 +676,7 @@ export default function FinancesPage() {
         period: currentPeriod, pay_date: fd.get('pay_date') || undefined, status: 'pending',
       }),
     })
+    if (!resPayroll.ok) { alert('Error al guardar nómina'); return }
     setShowPayrollForm(false); fetchData()
   }
 
@@ -673,7 +684,7 @@ export default function FinancesPage() {
     e.preventDefault()
     if (!editingPayroll) return
     const fd = new FormData(e.currentTarget)
-    await fetch('/api/finances/payroll', {
+    const resPayrollUpd = await fetch('/api/finances/payroll', {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -687,6 +698,7 @@ export default function FinancesPage() {
         status: fd.get('status') || 'pending',
       }),
     })
+    if (!resPayrollUpd.ok) { alert('Error al actualizar nómina'); return }
     setEditingPayroll(null); fetchData()
   }
 
@@ -708,7 +720,7 @@ export default function FinancesPage() {
   async function handleCreateExpense(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
     const fd = new FormData(e.currentTarget)
-    await fetch('/api/finances', {
+    const resExp = await fetch('/api/finances', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -717,6 +729,7 @@ export default function FinancesPage() {
         date: fd.get('date'), clientId: fd.get('clientId') || undefined,
       }),
     })
+    if (!resExp.ok) { alert('Error al guardar gasto'); return }
     setShowExpenseForm(false); fetchData()
   }
 
