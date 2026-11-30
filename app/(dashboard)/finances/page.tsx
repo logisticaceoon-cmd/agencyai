@@ -453,7 +453,7 @@ export default function FinancesPage() {
           })
           if (!resM.ok) {
             const j = await resM.json().catch(() => ({ error: 'Error desconocido' }))
-            alert('Error al guardar cambios del mes: ' + (j.error || res.statusText))
+            alert('Error al guardar cambios del mes: ' + (j.error || resM.statusText))
             return
           }
           // Also save non-financial metadata (traficker, observaciones, cuentas, etc.)
