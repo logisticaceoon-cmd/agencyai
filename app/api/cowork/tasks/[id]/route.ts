@@ -98,12 +98,12 @@ export async function PATCH(
     if (body.description !== undefined) updates.description = body.description
     if (body.status !== undefined) updates.status = body.status
     if (body.priority !== undefined) updates.priority = body.priority
-    if (body.deadline !== undefined) updates.due_date = body.deadline
-    if (body.due_date !== undefined) updates.due_date = body.due_date
+    if (body.deadline !== undefined) updates.deadline = body.deadline
+    if (body.due_date !== undefined) updates.deadline = body.due_date
     if (body.assignedTo !== undefined) {
-      updates.assignee_id = Array.isArray(body.assignedTo) ? body.assignedTo[0] || null : body.assignedTo
+      updates.assignedTo = Array.isArray(body.assignedTo) ? body.assignedTo : [body.assignedTo]
     }
-    if (body.assignee_id !== undefined) updates.assignee_id = body.assignee_id
+    if (body.assignee_id !== undefined) updates.assignedTo = [body.assignee_id]
 
     updates.updatedAt = new Date().toISOString()
 
