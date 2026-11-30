@@ -1570,11 +1570,15 @@ function TaskDetailPanel({
     const updatedChecklist = task.checklist.map((item, i) =>
       i === index ? { ...item, done: !item.done } : item
     )
-    await fetch(`/api/tasks/${task.id}`, {
+    const res = await fetch(`/api/tasks/${task.id}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ checklist: updatedChecklist }),
     })
+    if (!res.ok) {
+      console.error('toggleChecklist failed:', res.status)
+      return
+    }
     onReload()
   }
 
@@ -1921,4 +1925,5 @@ function LoadingSkeleton({ viewMode }: { viewMode: string }) {
     </div>
   )
 }
+
 
