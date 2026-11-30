@@ -1199,7 +1199,7 @@ export default function FinancesPage() {
                                     {rec?.status === 'paid' ? 'Pagado' : rec?.status === 'partial' ? 'Abono 50%' : 'Sin abonar'}
                                   </button>
                                   {paymentDropdown === c.id && (
-                                    <div style={{ position: 'absolute', right: 0, top: '100%', marginTop: '4px', background: '#fff', border: '1px solid #e2e8f0', borderRadius: '8px', boxShadow: '0 4px 12px rgba(0,0,0,0.1)', zIndex: 50, minWidth: '130px', overflow: 'hidden' }}>
+                                    <div data-payment-dropdown style={{ position: 'absolute', right: 0, top: '100%', marginTop: '4px', background: '#fff', border: '1px solid #e2e8f0', borderRadius: '8px', boxShadow: '0 4px 12px rgba(0,0,0,0.1)', zIndex: 50, minWidth: '130px', overflow: 'hidden' }}>
                                       {(['paid', 'partial', 'pending'] as const).map(s => {
                                         const info = getPaymentStatusInfo(s)
                                         return <button key={s} onClick={() => handleUpdatePaymentStatus(c.id, s)} style={{ width: '100%', textAlign: 'left', padding: '8px 12px', fontSize: '12px', fontWeight: 600, color: info.color, background: rec?.status === s ? info.bg : '#fff', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '8px', boxSizing: 'border-box' }}><span style={{ width: '8px', height: '8px', borderRadius: '50%', background: info.color, display: 'inline-block', flexShrink: 0 }} />{info.label}</button>
@@ -1416,7 +1416,7 @@ export default function FinancesPage() {
                                           {pr?.status === 'paid' ? 'Pagado' : pr?.status === 'partial' ? 'Abono 50%' : 'Sin abonar'}
                                         </button>
                                         {paymentDropdown === c.id && (
-                                          <div style={{ position: 'absolute', right: 0, top: '100%', marginTop: '4px', background: '#fff', border: '1px solid #e2e8f0', borderRadius: '8px', boxShadow: '0 4px 12px rgba(0,0,0,0.1)', zIndex: 50, minWidth: '130px', overflow: 'hidden' }}>
+                                          <div data-payment-dropdown style={{ position: 'absolute', right: 0, top: '100%', marginTop: '4px', background: '#fff', border: '1px solid #e2e8f0', borderRadius: '8px', boxShadow: '0 4px 12px rgba(0,0,0,0.1)', zIndex: 50, minWidth: '130px', overflow: 'hidden' }}>
                                             {(['paid', 'partial', 'pending'] as const).map(s => {
                                               const info = getPaymentStatusInfo(s)
                                               return <button key={s} onClick={() => handleUpdatePaymentStatus(c.id, s)} style={{ width: '100%', textAlign: 'left', padding: '8px 12px', fontSize: '12px', fontWeight: 600, color: info.color, background: pr?.status === s ? info.bg : '#fff', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '8px', boxSizing: 'border-box' }}><span style={{ width: '8px', height: '8px', borderRadius: '50%', background: info.color, display: 'inline-block', flexShrink: 0 }} />{info.label}</button>
@@ -1546,7 +1546,7 @@ export default function FinancesPage() {
                                     {rec?.status === 'paid' ? 'Pagado' : rec?.status === 'partial' ? 'Abono 50%' : 'Sin abonar'}
                                   </button>
                                   {paymentDropdown === c.id && (
-                                    <div style={{ position: 'absolute', right: 0, top: '100%', marginTop: '4px', background: '#fff', border: '1px solid #e2e8f0', borderRadius: '8px', boxShadow: '0 4px 12px rgba(0,0,0,0.1)', zIndex: 50, minWidth: '130px', overflow: 'hidden' }}>
+                                    <div data-payment-dropdown style={{ position: 'absolute', right: 0, top: '100%', marginTop: '4px', background: '#fff', border: '1px solid #e2e8f0', borderRadius: '8px', boxShadow: '0 4px 12px rgba(0,0,0,0.1)', zIndex: 50, minWidth: '130px', overflow: 'hidden' }}>
                                       {(['paid', 'partial', 'pending'] as const).map(s => {
                                         const info = getPaymentStatusInfo(s)
                                         return <button key={s} onClick={() => handleUpdatePaymentStatus(c.id, s)} style={{ width: '100%', textAlign: 'left', padding: '8px 12px', fontSize: '12px', fontWeight: 600, color: info.color, background: rec?.status === s ? info.bg : '#fff', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '8px', boxSizing: 'border-box' }}><span style={{ width: '8px', height: '8px', borderRadius: '50%', background: info.color, display: 'inline-block', flexShrink: 0 }} />{info.label}</button>
