@@ -1,5 +1,5 @@
 'use client'
-import { cachedFetch } from '@/lib/data-cache'
+import { cachedFetch, invalidateCache } from '@/lib/data-cache'
 import { Cell } from 'recharts'
 
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react'
@@ -565,7 +565,7 @@ export default function FinancesPage() {
         contract_pdf_name: c.contract_pdf_name, deleted_at: null,
         end_month: endMonth, end_year: endYear,
       }),
-    }).catch(() => fetchData())
+    }).then(() => invalidateCache('finance-clients')).catch(() => fetchData())
   }
 
   async function handleRestoreClient(c: FinanceClient) {
@@ -663,6 +663,8 @@ export default function FinancesPage() {
       return
     }
     // No fetchData on success — optimistic update already handled the UI change
+    // But invalidate cache so navigating back to this month shows fresh data
+    invalidateCache('finance-clients')
   }
 
   // ═══ Payroll & Expense handlers ═══
