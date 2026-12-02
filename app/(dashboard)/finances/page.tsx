@@ -477,6 +477,7 @@ export default function FinancesPage() {
               start_date: editingClient.start_date,
               status: data.status,
               observations: data.observations,
+              ...(data.status === 'active' ? { end_month: null, end_year: null } : {}),
             }),
           })
           if (!resMeta.ok) console.error('resMeta error:', resMeta.status)
@@ -657,8 +658,7 @@ export default function FinancesPage() {
       await fetchData(true)
       return
     }
-
-    await fetchData(true)
+    // No fetchData on success — optimistic update already handled the UI change
   }
 
   // ═══ Payroll & Expense handlers ═══
@@ -1350,7 +1350,7 @@ export default function FinancesPage() {
                                 if (sub === 'Todos') return true
                                 return c.company_name === sub
                               }).map((c, idx) => {
-                                const isDeleted = !!c.deleted_at
+                                const isDeleted = !!c.deleted_at || (!activeClients.some(a => a.id === c.id) && (c.end_month != null || c.end_year != null))
                                 const sym = getCurrencySymbol(c.currency)
                                 const rowBg = idx % 2 === 0 ? '#ffffff' : '#fafafa'
                                 return (
@@ -1528,7 +1528,7 @@ export default function FinancesPage() {
                         {clientsByCategory.__uncategorized__.map((c, idx) => {
                           const sym = getCurrencySymbol(c.currency)
                           const rec = monthlyRecords.find(r => r.client_id === c.id)
-                          const isDeleted = !!c.deleted_at
+                          const isDeleted = !!c.deleted_at || (!activeClients.some(a => a.id === c.id) && (c.end_month != null || c.end_year != null))
                           return (
                             <tr key={c.id} style={{ background: isDeleted ? '#f8fafc' : idx % 2 === 0 ? '#ffffff' : '#fafafa', borderBottom: '1px solid #f1f5f9', opacity: isDeleted ? 0.7 : 1 }}>
                               <td style={{ padding: '10px 8px', textAlign: 'center', fontSize: '13px', fontWeight: 700, color: '#94a3b8' }}>{idx + 1}</td>
