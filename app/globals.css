@@ -13,9 +13,9 @@
   --border-focus: #2563eb;
 
   /* Text */
-  --text-primary: #0f172a;
-  --text-secondary: #475569;
-  --text-muted: #94a3b8;
+  --text-primary: #1a2033;
+  --text-secondary: #4f5b76;
+  --text-muted: #8b96ae;
   --text-inverse: #ffffff;
 
   /* Brand */
@@ -57,9 +57,19 @@
   --space-10: 40px;
   --space-12: 48px;
 
+  /* Typography scale — ClickUp-style */
+  --text-xs: 11px;
+  --text-sm: 12px;
+  --text-base: 13px;
+  --text-md: 14px;
+  --text-lg: 15px;
+  --text-xl: 17px;
+  --text-2xl: 20px;
+  --text-3xl: 24px;
+
   /* Legacy compat */
   --background: #ffffff;
-  --foreground: #0f172a;
+  --foreground: #1a2033;
   --surface: #f8fafc;
   --surface-2: #f1f5f9;
   --surface-3: #e2e8f0;
@@ -79,12 +89,135 @@
   border-color: var(--border-base);
 }
 
+/* ==========================================
+   BASE TYPOGRAPHY — ClickUp style
+   Inter, compacta, jerarquía precisa
+   ========================================== */
+
 body {
   background-color: var(--bg-base);
   color: var(--text-primary);
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.5;
+  letter-spacing: -0.005em;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11", "ss01";
+}
+
+/* Heading hierarchy */
+h1 {
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+  color: var(--text-primary);
+}
+
+h2 {
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  line-height: 1.3;
+  color: var(--text-primary);
+}
+
+h3 {
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.35;
+  color: var(--text-primary);
+}
+
+h4 {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+  line-height: 1.4;
+  color: var(--text-primary);
+}
+
+/* Paragraph and inline */
+p {
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.55;
+  color: var(--text-secondary);
+}
+
+small {
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+/* ==========================================
+   TYPOGRAPHY UTILITY CLASSES
+   ========================================== */
+
+/* Page / module title */
+.text-title {
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--text-primary);
+}
+
+/* Section header ("Recientes", "Clientes") */
+.text-section {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+  color: var(--text-primary);
+}
+
+/* Sidebar nav / body text */
+.text-body {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--text-secondary);
+}
+
+/* Nav item active */
+.text-nav-active {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--blue);
+}
+
+/* Table/column header label — small caps style */
+.text-label {
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+/* Muted secondary */
+.text-muted-sm {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+/* Metric / number big */
+.text-metric {
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Numbers, prices */
+.text-number {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
 }
 
 /* --- Scrollbar --- */
@@ -159,16 +292,20 @@ body {
   font-size: 15px;
 }
 .metric-label {
-  font-size: 13px;
+  font-size: 11px;
   font-weight: 500;
-  color: var(--text-secondary);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted);
 }
 .metric-value {
-  font-size: 32px;
-  font-weight: 800;
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
   color: var(--text-primary);
   line-height: 1;
   margin: 12px 0 8px;
+  font-variant-numeric: tabular-nums;
 }
 .metric-footer {
   display: flex;
@@ -177,7 +314,7 @@ body {
 }
 .metric-trend {
   font-weight: 600;
-  font-size: 13px;
+  font-size: 12px;
 }
 .metric-trend.up {
   color: var(--green);
@@ -186,7 +323,7 @@ body {
   color: var(--red);
 }
 .metric-period {
-  font-size: 12px;
+  font-size: 11px;
   color: var(--text-muted);
 }
 
@@ -195,10 +332,11 @@ body {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 2px 10px;
+  padding: 2px 8px;
   border-radius: var(--radius-full);
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 600;
+  letter-spacing: 0.01em;
 }
 .badge-green {
   background: var(--green-light);
@@ -229,10 +367,10 @@ body {
 .btn-primary {
   background: var(--blue);
   color: white;
-  padding: 8px 16px;
+  padding: 7px 14px;
   border-radius: var(--radius-md);
-  font-weight: 600;
-  font-size: 14px;
+  font-weight: 500;
+  font-size: 13px;
   border: none;
   cursor: pointer;
   display: inline-flex;
@@ -240,6 +378,7 @@ body {
   gap: 6px;
   transition: background 150ms, box-shadow 150ms;
   box-shadow: 0 1px 2px rgba(37,99,235,0.3);
+  letter-spacing: -0.005em;
 }
 .btn-primary:hover {
   background: #1d4ed8;
@@ -253,15 +392,16 @@ body {
   background: white;
   color: var(--text-primary);
   border: 1px solid var(--border-base);
-  padding: 8px 16px;
+  padding: 7px 14px;
   border-radius: var(--radius-md);
   font-weight: 500;
-  font-size: 14px;
+  font-size: 13px;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   gap: 6px;
   transition: background 150ms, border-color 150ms;
+  letter-spacing: -0.005em;
 }
 .btn-secondary:hover {
   background: var(--bg-subtle);
@@ -271,16 +411,17 @@ body {
 .btn-danger {
   background: var(--red);
   color: white;
-  padding: 8px 16px;
+  padding: 7px 14px;
   border-radius: var(--radius-md);
-  font-weight: 600;
-  font-size: 14px;
+  font-weight: 500;
+  font-size: 13px;
   border: none;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   gap: 6px;
   transition: background 150ms;
+  letter-spacing: -0.005em;
 }
 .btn-danger:hover {
   background: #b91c1c;
@@ -301,8 +442,9 @@ body {
 }
 .modal-header {
   padding: 24px 24px 0;
-  font-size: 18px;
-  font-weight: 700;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
   color: var(--text-primary);
 }
 .modal-body {
@@ -318,14 +460,16 @@ body {
 /* --- Input --- */
 .input {
   width: 100%;
-  padding: 8px 12px;
+  padding: 7px 11px;
   border: 1px solid var(--border-base);
   border-radius: var(--radius-md);
-  font-size: 14px;
+  font-size: 13px;
+  font-weight: 400;
   color: var(--text-primary);
   background: white;
   transition: border-color 150ms, box-shadow 150ms;
   outline: none;
+  letter-spacing: -0.005em;
 }
 .input:focus {
   border-color: var(--blue);
@@ -333,11 +477,14 @@ body {
 }
 .input::placeholder {
   color: var(--text-muted);
+  font-weight: 400;
 }
 .label {
-  font-size: 13px;
+  font-size: 11px;
   font-weight: 500;
-  color: var(--text-secondary);
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--text-muted);
   margin-bottom: 6px;
   display: block;
 }
@@ -348,6 +495,7 @@ body {
   border: 1px solid var(--border-base);
   border-radius: var(--radius-md);
   color: var(--text-primary);
+  font-size: 13px;
   transition: all 0.2s ease;
 }
 .input-premium::placeholder {
@@ -364,7 +512,7 @@ body {
   background: white;
   border: 1px solid var(--border-base);
   border-radius: var(--radius-md);
-  padding: 12px 14px;
+  padding: 10px 12px;
   box-shadow: var(--shadow-sm);
   cursor: grab;
   transition: box-shadow 200ms, transform 200ms;
@@ -378,8 +526,10 @@ body {
   align-items: center;
   gap: 8px;
   padding: 0 4px 12px;
-  font-size: 13px;
-  font-weight: 700;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
   color: var(--text-secondary);
 }
 .kanban-column-dot {
@@ -392,6 +542,7 @@ body {
 .nav-active {
   background: var(--blue-light);
   color: var(--blue);
+  font-weight: 500;
   position: relative;
 }
 
@@ -411,17 +562,19 @@ body {
 .data-table {
   width: 100%;
   text-align: left;
-  font-size: 14px;
+  font-size: 13px;
 }
 .data-table thead tr {
   background: var(--bg-subtle);
   border-bottom: 1px solid var(--border-base);
 }
 .data-table thead th {
-  padding: 12px 16px;
-  font-weight: 600;
-  font-size: 13px;
-  color: var(--text-secondary);
+  padding: 10px 16px;
+  font-weight: 500;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted);
 }
 .data-table tbody tr {
   border-bottom: 1px solid var(--bg-muted);
@@ -431,7 +584,8 @@ body {
   background: var(--bg-subtle);
 }
 .data-table tbody td {
-  padding: 12px 16px;
+  padding: 11px 16px;
+  font-size: 13px;
   color: var(--text-primary);
 }
 
