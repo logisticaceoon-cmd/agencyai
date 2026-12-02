@@ -483,10 +483,14 @@ export default function FinancesPage() {
           if (!resMeta.ok) console.error('resMeta error:', resMeta.status)
           clientId = editingClient.id
         } else {
+          const forwardData = {
+            ...data,
+            ...(data.status === 'active' ? { end_month: null, end_year: null } : {}),
+          }
           const res = await fetch(`/api/finances/finance-clients/${editingClient.id}`, {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(data),
+            body: JSON.stringify(forwardData),
           })
           if (!res.ok) {
             const j = await res.json().catch(() => ({ error: 'Error desconocido' }))
