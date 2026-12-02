@@ -134,8 +134,8 @@ export async function PUT(
       .single()
 
     if (error) {
-      console.error(error)
-      return NextResponse.json({ error: 'Error interno del servidor' }, { status: 500 })
+      console.error('[PUT finance-client]', JSON.stringify(error))
+      return NextResponse.json({ error: `DB error: ${error.message || error.code || 'unknown'}` }, { status: 500 })
     }
 
     // Sync status to CRM clients table (case-insensitive, name OR brand)
