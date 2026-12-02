@@ -574,6 +574,7 @@ export default function FinancesPage() {
         cancelled_amount: c.cancelled_amount, accounts_count: c.accounts_count, start_date: c.start_date,
         status: 'active', observations: c.observations, contract_pdf_url: c.contract_pdf_url,
         contract_pdf_name: c.contract_pdf_name, deleted_at: null,
+        end_month: null, end_year: null,
       }),
     })
     if (!res.ok) { alert('Error al restaurar cliente'); return }
