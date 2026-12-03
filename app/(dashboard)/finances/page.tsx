@@ -21,6 +21,8 @@ const Legend = dynamic(() => import('recharts').then(m => m.Legend), { ssr: fals
 const ResponsiveContainer = dynamic(() => import('recharts').then(m => m.ResponsiveContainer), { ssr: false })
 const PieChart = dynamic(() => import('recharts').then(m => m.PieChart), { ssr: false })
 const Pie = dynamic(() => import('recharts').then(m => m.Pie), { ssr: false })
+const ComposedChart = dynamic(() => import('recharts').then(m => m.ComposedChart), { ssr: false })
+const Line = dynamic(() => import('recharts').then(m => m.Line), { ssr: false })
 import * as Tabs from '@radix-ui/react-tabs'
 import { AgentWidget } from '@/components/ai/AgentWidget'
 import { InfoBanner } from '@/components/shared/InfoBanner'
@@ -178,7 +180,12 @@ export default function FinancesPage() {
   const now = new Date()
   const [month, setMonth] = useState(now.getMonth() + 1)
   const [year, setYear] = useState(now.getFullYear())
-  const [chartData, setChartData] = useState<{name:string;ingresos:number;egresos:number}[]>([])
+  const [chartData, setChartData] = useState<{name:string;ingresos:number;egresos:number;nominas?:number;gastos?:number;prevIngresos?:number;prevEgresos?:number}[]>([])
+  const [dateRange, setDateRange] = useState<string>('last_6')
+  const [rangeFrom, setRangeFrom] = useState({ m: now.getMonth() + 1, y: now.getFullYear() })
+  const [rangeTo, setRangeTo] = useState({ m: now.getMonth() + 1, y: now.getFullYear() })
+  const [showComparison, setShowComparison] = useState(false)
+  const [showRangeDropdown, setShowRangeDropdown] = useState(false)
   const [chartKey, setChartKey] = useState(0)
   const [showDeleted, setShowDeleted] = useState(false)
   const [expandedCats, setExpandedCats] = useState<Record<string, boolean>>({})
@@ -260,61 +267,83 @@ export default function FinancesPage() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [month, year, currentPeriod, showDeleted])
 
-  // Gráfico: se carga por separado, solo cuando cambia el mes/año
-  // No bloquea las operaciones CRUD ni el loading principal
+  // Gráfico: se carga por separado, no bloquea CRUD
   useEffect(() => {
     let cancelled = false
-    const loadChart = async () => {
-      const monthPromises = Array.from({ length: 6 }, (_, idx) => {
-        const i = 5 - idx
-        const d = new Date(year, month - 1 - i, 1)
-        const m = d.getMonth() + 1
-        const y = d.getFullYear()
-        const period = `${y}-${String(m).padStart(2, '0')}`
-        return Promise.all([
-          fetch(`/api/finances?month=${m}&year=${y}`).then(r=>r.ok?r.json():null).catch(() => null),
-          fetch(`/api/finances/finance-clients?month=${m}&year=${y}`).then(r=>r.ok?r.json():null).catch(() => null),
-          fetch(`/api/finances/payroll?period=${period}`).then(r=>r.ok?r.json():null).catch(() => null),
-        ]).then(([txJson, fcJson, payrollJson]) => {
-          // Gastos fijos: desde transactions
-          const gastosFijos = (txJson?.data || [])
-            .filter((t: Transaction) => t.type === 'expense')
-            .reduce((s: number, t: Transaction) => s + Number(t.amount), 0)
-          // Nóminas del mes
-          const nominasMes = (payrollJson?.data || []).reduce((s: number, p: { net_salary: number }) => s + Number(p.net_salary), 0)
-          // Egresos totales = gastos + nóminas
-          const egresos = gastosFijos + nominasMes
-          // Ingresos: fees (con fallback) + comisiones
-          const activeC = (fcJson?.data || []).filter((c: { deleted_at: string | null; start_date?: string | null; end_month?: number | null; end_year?: number | null }) => {
-            if (c.deleted_at) return false
-            if (c.end_month && c.end_year) {
-              const endedBefore = c.end_year < y || (c.end_year === y && c.end_month < m)
-              if (endedBefore) return false
-            }
-            if (!c.start_date) return true
-            const sd = new Date(c.start_date + 'T12:00:00')
-            return sd.getFullYear() < y || (sd.getFullYear() === y && sd.getMonth() + 1 <= m)
-          })
-          const recs: { client_id: string; billed_amount: number; commission_amount: number }[] = fcJson?.monthlyRecords || []
-          const fees = activeC.reduce((s: number, c: { id: string; contract_cost: number }) => {
-            const rec = recs.find(r => r.client_id === c.id)
-            return s + ((rec && Number(rec.billed_amount) > 0) ? Number(rec.billed_amount) : Number(c.contract_cost))
-          }, 0)
-          const comms = recs
-            .filter(r => activeC.some((c: { id: string }) => c.id === r.client_id))
-            .reduce((s: number, r) => s + Number(r.commission_amount), 0)
-          return { name: MONTHS[d.getMonth()].substring(0, 3), ingresos: fees + comms, egresos }
-        })
+
+    function getRangeMonths(): {m:number, y:number}[] {
+      const curM = month, curY = year
+      if (dateRange === 'this_month') return [{m:curM, y:curY}]
+      if (dateRange === 'last_month') {
+        const d = new Date(curY, curM - 2, 1)
+        return [{m: d.getMonth()+1, y: d.getFullYear()}]
+      }
+      if (dateRange === 'last_3') return Array.from({length:3}, (_,i) => {
+        const d = new Date(curY, curM-1-(2-i), 1); return {m:d.getMonth()+1, y:d.getFullYear()}
       })
-      const results = await Promise.all(monthPromises)
-      if (!cancelled) {
-        const cd = results.filter((r): r is { name: string; ingresos: number; egresos: number } => r !== null)
-        setChartData(cd)
+      if (dateRange === 'this_year') return Array.from({length:curM}, (_,i) => ({m:i+1, y:curY}))
+      if (dateRange === 'last_year') return Array.from({length:12}, (_,i) => ({m:i+1, y:curY-1}))
+      if (dateRange === 'custom') {
+        const months: {m:number,y:number}[] = []
+        let cm = rangeFrom.m, cy = rangeFrom.y
+        while (cy < rangeTo.y || (cy === rangeTo.y && cm <= rangeTo.m)) {
+          months.push({m:cm, y:cy}); cm++
+          if (cm > 12) { cm = 1; cy++ }
+          if (months.length > 24) break
+        }
+        return months
+      }
+      return Array.from({length:6}, (_,i) => {
+        const d = new Date(curY, curM-1-(5-i), 1); return {m:d.getMonth()+1, y:d.getFullYear()}
+      })
+    }
+
+    async function fetchMonthData(m: number, y: number): Promise<{ingresos:number; egresos:number; nominas:number; gastos:number}> {
+      const period = `${y}-${String(m).padStart(2, '0')}`
+      const [txJson, fcJson, payrollJson] = await Promise.all([
+        fetch(`/api/finances?month=${m}&year=${y}`).then(r=>r.ok?r.json():null).catch(()=>null),
+        fetch(`/api/finances/finance-clients?month=${m}&year=${y}`).then(r=>r.ok?r.json():null).catch(()=>null),
+        fetch(`/api/finances/payroll?period=${period}`).then(r=>r.ok?r.json():null).catch(()=>null),
+      ])
+      const gastosFijos = (txJson?.data||[]).filter((t: Transaction)=>t.type==='expense').reduce((s:number,t:Transaction)=>s+Number(t.amount),0)
+      const nominasMes = (payrollJson?.data||[]).reduce((s:number,p:{net_salary:number})=>s+Number(p.net_salary),0)
+      const egresos = gastosFijos + nominasMes
+      const activeC = (fcJson?.data||[]).filter((c:{deleted_at:string|null;start_date?:string|null;end_month?:number|null;end_year?:number|null})=>{
+        if(c.deleted_at)return false
+        if(c.end_month&&c.end_year){if(c.end_year<y||(c.end_year===y&&c.end_month<m))return false}
+        if(!c.start_date)return true
+        const sd=new Date(c.start_date+'T12:00:00')
+        return sd.getFullYear()<y||(sd.getFullYear()===y&&sd.getMonth()+1<=m)
+      })
+      const recs:{client_id:string;billed_amount:number;commission_amount:number}[] = fcJson?.monthlyRecords||[]
+      const fees = activeC.reduce((s:number,c:{id:string;contract_cost:number})=>{
+        const rec=recs.find((r:{client_id:string})=>r.client_id===c.id)
+        return s+((rec&&Number(rec.billed_amount)>0)?Number(rec.billed_amount):Number(c.contract_cost))
+      },0)
+      const comms = recs.filter(r=>activeC.some((c:{id:string})=>c.id===r.client_id)).reduce((s:number,r)=>s+Number(r.commission_amount),0)
+      return {ingresos:fees+comms, egresos, nominas:nominasMes, gastos:gastosFijos}
+    }
+
+    const loadChart = async () => {
+      const months = getRangeMonths()
+      const hasMultiYear = new Set(months.map(({y})=>y)).size > 1
+      const results = await Promise.all(months.map(async ({m, y}) => {
+        const d = await fetchMonthData(m, y)
+        const name = hasMultiYear ? `${MONTHS[m-1].substring(0,3)} ${String(y).slice(2)}` : MONTHS[m-1].substring(0,3)
+        return {name, ...d}
+      }))
+      if (cancelled) return
+      if (showComparison) {
+        const compResults = await Promise.all(months.map(({m, y}) => fetchMonthData(m, y-1)))
+        if (cancelled) return
+        setChartData(results.map((r,i) => ({...r, prevIngresos:compResults[i].ingresos, prevEgresos:compResults[i].egresos})))
+      } else {
+        setChartData(results)
       }
     }
     loadChart()
     return () => { cancelled = true }
-  }, [month, year, chartKey]) // Recarga en mes/año Y cuando hay mutations (chartKey)
+  }, [month, year, dateRange, rangeFrom.m, rangeFrom.y, rangeTo.m, rangeTo.y, showComparison, chartKey])
 
   useEffect(() => { fetchData() }, [fetchData])
 
@@ -859,61 +888,120 @@ export default function FinancesPage() {
         </Tabs.List>
 
         {/* ═══ TAB RESUMEN ═══ */}
-        <Tabs.Content value="resumen" className="space-y-6">
+        <Tabs.Content value="resumen" className="space-y-5">
           {!hasFinanceResumen && <UpgradeBanner feature="Resumen financiero" />}
+
+          {/* ── Selector de rango ── */}
+          <div className="flex items-center gap-3 flex-wrap">
+            <div className="relative">
+              <button
+                className="flex items-center gap-2 px-4 py-2 rounded-lg border border-slate-200 bg-white text-sm font-medium text-slate-700 hover:border-slate-300 shadow-sm transition-colors"
+                onClick={() => setShowRangeDropdown(v => !v)}
+              >
+                {({'this_month':'Este mes','last_month':'Mes pasado','last_3':'Últimos 3 meses','last_6':'Últimos 6 meses','this_year':'Este año','last_year':'Año pasado','custom':'Personalizado'} as Record<string,string>)[dateRange] || 'Rango'}
+                <ChevronDown className="w-4 h-4 text-slate-400" />
+              </button>
+              {showRangeDropdown && (
+                <div className="absolute top-full left-0 mt-1 z-50 bg-white rounded-xl border border-slate-200 shadow-lg py-1 min-w-[185px]">
+                  {([['this_month','Este mes'],['last_month','Mes pasado'],['last_3','Últimos 3 meses'],['last_6','Últimos 6 meses'],['this_year','Este año'],['last_year','Año pasado'],['custom','Personalizado...']] as [string,string][]).map(([val,lbl])=>(
+                    <button key={val} className={`w-full text-left px-4 py-2 text-sm hover:bg-slate-50 transition-colors ${dateRange===val?'text-blue-600 font-semibold bg-blue-50/40':'text-slate-700'}`}
+                      onClick={()=>{setDateRange(val);setShowRangeDropdown(false)}}>
+                      {lbl}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+            {dateRange === 'custom' && (
+              <div className="flex items-center gap-2 text-sm flex-wrap">
+                <span className="text-slate-500">De</span>
+                <select className="rounded-lg border border-slate-200 px-2 py-1.5 text-sm bg-white" value={rangeFrom.m} onChange={e=>setRangeFrom(v=>({...v,m:Number(e.target.value)}))}>
+                  {MONTHS.map((name,i)=><option key={i} value={i+1}>{name.substring(0,3)}</option>)}
+                </select>
+                <select className="rounded-lg border border-slate-200 px-2 py-1.5 text-sm bg-white" value={rangeFrom.y} onChange={e=>setRangeFrom(v=>({...v,y:Number(e.target.value)}))}>
+                  {[2024,2025,2026,2027].map(y=><option key={y} value={y}>{y}</option>)}
+                </select>
+                <span className="text-slate-500">hasta</span>
+                <select className="rounded-lg border border-slate-200 px-2 py-1.5 text-sm bg-white" value={rangeTo.m} onChange={e=>setRangeTo(v=>({...v,m:Number(e.target.value)}))}>
+                  {MONTHS.map((name,i)=><option key={i} value={i+1}>{name.substring(0,3)}</option>)}
+                </select>
+                <select className="rounded-lg border border-slate-200 px-2 py-1.5 text-sm bg-white" value={rangeTo.y} onChange={e=>setRangeTo(v=>({...v,y:Number(e.target.value)}))}>
+                  {[2024,2025,2026,2027].map(y=><option key={y} value={y}>{y}</option>)}
+                </select>
+              </div>
+            )}
+            <div className="flex items-center gap-2 cursor-pointer ml-auto select-none" onClick={()=>setShowComparison(v=>!v)}>
+              <div className={`relative w-8 h-4 rounded-full transition-colors ${showComparison?'bg-blue-500':'bg-slate-200'}`}>
+                <div className={`absolute top-0.5 w-3 h-3 rounded-full bg-white shadow-sm transition-transform ${showComparison?'translate-x-[18px]':'translate-x-0.5'}`} />
+              </div>
+              <span className="text-sm text-slate-600 whitespace-nowrap">Comparar año anterior</span>
+            </div>
+          </div>
+
+          {/* ── Cards de resumen del período ── */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
             {(() => {
-              const totalRealIncome = totalBilled + totalCommissions
-              const totalCosts = totalExpenses + totalPayroll
-              const realNetProfit = totalRealIncome - totalCosts
-              return [
-                { label: 'Ingresos del mes', value: `$${totalRealIncome.toLocaleString(undefined, {maximumFractionDigits: 0})}`, color: '#16a34a' },
-                { label: 'Nóminas', value: `$${totalPayroll.toLocaleString(undefined, {maximumFractionDigits: 0})}`, color: '#7c3aed' },
-                { label: 'Gastos del mes', value: `$${totalExpenses.toLocaleString(undefined, {maximumFractionDigits: 0})}`, color: '#dc2626' },
-                { label: 'Ganancia neta', value: `$${realNetProfit.toLocaleString(undefined, {maximumFractionDigits: 0})}`, color: realNetProfit >= 0 ? '#2563eb' : '#dc2626' },
+              const periodIngresos = chartData.reduce((s,d)=>s+d.ingresos,0)
+              const periodNominas = chartData.reduce((s,d)=>s+(d.nominas||0),0)
+              const periodGastos = chartData.reduce((s,d)=>s+(d.gastos||0),0)
+              const periodEgresos = chartData.reduce((s,d)=>s+d.egresos,0)
+              const periodGanancia = periodIngresos - periodEgresos
+              const prevIn = chartData.reduce((s,d)=>s+(d.prevIngresos||0),0)
+              const prevEg = chartData.reduce((s,d)=>s+(d.prevEgresos||0),0)
+              const prevGan = prevIn - prevEg
+              const pct = (curr:number, prev:number) => prev>0 ? Math.round((curr-prev)/prev*100) : null
+              const cards = [
+                {label:'Ingresos del período', value:periodIngresos, prev:prevIn, color:'#16a34a'},
+                {label:'Nóminas', value:periodNominas, prev:0, color:'#7c3aed'},
+                {label:'Gastos del período', value:periodGastos, prev:0, color:'#dc2626'},
+                {label:'Ganancia neta', value:periodGanancia, prev:prevGan, color:periodGanancia>=0?'#2563eb':'#dc2626'},
               ]
-            })().map((k, i) => (
-              <div key={i} style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: '10px', padding: '16px 18px' }}>
-                <p style={{ fontSize: '10px', color: '#94a3b8', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.07em', marginBottom: '8px' }}>{k.label}</p>
-                <p style={{ fontSize: '20px', fontWeight: 800, color: k.color, fontVariantNumeric: 'tabular-nums' }}>{k.value}</p>
-              </div>
-            ))}
+              return cards.map((k,i)=>(
+                <div key={i} style={{background:'#fff',border:'1px solid #e2e8f0',borderRadius:'10px',padding:'16px 18px'}}>
+                  <p style={{fontSize:'10px',color:'#94a3b8',fontWeight:700,textTransform:'uppercase',letterSpacing:'0.07em',marginBottom:'8px'}}>{k.label}</p>
+                  <p style={{fontSize:'20px',fontWeight:800,color:k.color,fontVariantNumeric:'tabular-nums'}}>${k.value.toLocaleString(undefined,{maximumFractionDigits:0})}</p>
+                  {showComparison && k.prev!==0 && (()=>{
+                    const p = pct(k.value, k.prev)
+                    return p!==null ? (
+                      <p style={{fontSize:'11px',marginTop:'4px',color:p>=0?'#16a34a':'#dc2626'}}>
+                        {p>=0?'▲':'▼'} {Math.abs(p)}% vs año ant.
+                      </p>
+                    ) : null
+                  })()}
+                </div>
+              ))
+            })()}
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            <div className="rounded-xl border border-slate-200 bg-white p-5">
-              <h3 className="text-sm font-semibold text-slate-900 mb-2">Nomina del mes</h3>
-              <p className="text-2xl font-bold text-slate-900">${totalPayroll.toLocaleString(undefined, {maximumFractionDigits: 0})}</p>
-              <p className="text-xs text-slate-500 mt-1">{payroll.length} empleados | Periodo {currentPeriod}</p>
-            </div>
-            <div className="rounded-xl border border-slate-200 bg-white p-5">
-              <h3 className="text-sm font-semibold text-slate-900 mb-2">Resumen rapido</h3>
-              <div className="space-y-1.5">
-                <div className="flex justify-between text-sm"><span className="text-slate-500">Clientes activos</span><span className="font-semibold text-slate-900">{activeClients.length}</span></div>
-                <div className="flex justify-between text-sm"><span className="text-slate-500">Categorias</span><span className="font-semibold text-slate-900">{categories.length}</span></div>
-                <div className="flex justify-between text-sm"><span className="text-slate-500">Comisiones del mes</span><span className="font-semibold text-green-600">${totalCommissions.toLocaleString(undefined, {maximumFractionDigits: 0})}</span></div>
-              </div>
-            </div>
-          </div>
-
+          {/* ── Gráfico ── */}
           {chartData.length > 0 && (
             <div className="rounded-xl border border-slate-200 bg-white p-6">
-              <h3 className="text-sm font-semibold text-slate-900 mb-0.5">Ingresos vs Egresos totales</h3>
-              <p className="text-xs text-slate-400 mb-4">Últimos 6 meses · Egresos = gastos fijos + nóminas</p>
-              <ResponsiveContainer width="100%" height={240}>
-                <BarChart data={chartData} barCategoryGap="30%" barGap={3} margin={{ top: 4, right: 8, left: 0, bottom: 0 }}>
+              <div className="flex items-center justify-between mb-4">
+                <div>
+                  <h3 className="text-sm font-semibold text-slate-900">Ingresos vs Egresos</h3>
+                  <p className="text-xs text-slate-400 mt-0.5">
+                    {({'this_month':'Este mes','last_month':'Mes pasado','last_3':'Últimos 3 meses','last_6':'Últimos 6 meses','this_year':'Este año','last_year':'Año pasado','custom':'Rango personalizado'} as Record<string,string>)[dateRange]} · Egresos = gastos + nóminas{showComparison?' · Líneas punteadas = año anterior':''}
+                  </p>
+                </div>
+              </div>
+              <ResponsiveContainer width="100%" height={260}>
+                <ComposedChart data={chartData} barCategoryGap="30%" barGap={3} margin={{top:4,right:8,left:0,bottom:0}}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
-                  <XAxis dataKey="name" tick={{ fontSize: 11, fill: '#94a3b8' }} axisLine={false} tickLine={false} />
-                  <YAxis tick={{ fontSize: 11, fill: '#94a3b8' }} axisLine={false} tickLine={false} width={56} tickFormatter={(v) => `$${Number(v) >= 1000 ? (Number(v)/1000).toFixed(0)+'k' : Number(v)}`} />
+                  <XAxis dataKey="name" tick={{fontSize:11,fill:'#94a3b8'}} axisLine={false} tickLine={false} />
+                  <YAxis tick={{fontSize:11,fill:'#94a3b8'}} axisLine={false} tickLine={false} width={56}
+                    tickFormatter={(v)=>`$${Number(v)>=1000?(Number(v)/1000).toFixed(0)+'k':Number(v)}`} />
                   <Tooltip
-                    contentStyle={{ borderRadius: '8px', border: '1px solid #e2e8f0', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.07)', fontSize: '12px', padding: '8px 12px' }}
-                    formatter={(v, name) => [`$${Number(v ?? 0).toLocaleString(undefined, {maximumFractionDigits: 0})}`, name === 'ingresos' ? 'Ingresos' : 'Egresos totales']}
-                    cursor={{ fill: '#f8fafc', radius: 4 }}
+                    contentStyle={{borderRadius:'8px',border:'1px solid #e2e8f0',boxShadow:'0 4px 6px -1px rgba(0,0,0,0.07)',fontSize:'12px',padding:'8px 12px'}}
+                    formatter={(v:unknown,name:string)=>[`$${Number(v??0).toLocaleString(undefined,{maximumFractionDigits:0})}`,
+                      name==='ingresos'?'Ingresos':name==='egresos'?'Egresos':name==='prevIngresos'?'Ingresos año ant.':'Egresos año ant.']}
+                    cursor={{fill:'#f8fafc'}}
                   />
-                  <Legend formatter={(v) => v === 'ingresos' ? 'Ingresos' : 'Egresos totales'} wrapperStyle={{ fontSize: '11px', paddingTop: '12px' }} />
-                  <Bar dataKey="ingresos" fill="#22c55e" radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="egresos" fill="#f87171" radius={[4, 4, 0, 0]} />
-                </BarChart>
+                  <Legend formatter={(v:string)=>v==='ingresos'?'Ingresos':v==='egresos'?'Egresos':v==='prevIngresos'?'Ingresos año ant.':'Egresos año ant.'} />
+                  <Bar dataKey="ingresos" fill="#22c55e" radius={[3,3,0,0]} />
+                  <Bar dataKey="egresos" fill="#f87171" radius={[3,3,0,0]} />
+                  {showComparison && <Line type="monotone" dataKey="prevIngresos" stroke="#15803d" strokeDasharray="5 5" strokeWidth={2} dot={false} />}
+                  {showComparison && <Line type="monotone" dataKey="prevEgresos" stroke="#dc2626" strokeDasharray="5 5" strokeWidth={2} dot={false} />}
+                </ComposedChart>
               </ResponsiveContainer>
             </div>
           )}
