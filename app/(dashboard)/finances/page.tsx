@@ -992,7 +992,7 @@ export default function FinancesPage() {
                     tickFormatter={(v)=>`$${Number(v)>=1000?(Number(v)/1000).toFixed(0)+'k':Number(v)}`} />
                   <Tooltip
                     contentStyle={{borderRadius:'8px',border:'1px solid #e2e8f0',boxShadow:'0 4px 6px -1px rgba(0,0,0,0.07)',fontSize:'12px',padding:'8px 12px'}}
-                    formatter={(v:unknown,name:string)=>[`$${Number(v??0).toLocaleString(undefined,{maximumFractionDigits:0})}`,
+                    formatter={(v:unknown,name:string|number|undefined)=>[`$${Number(v??0).toLocaleString(undefined,{maximumFractionDigits:0})}`,
                       name==='ingresos'?'Ingresos':name==='egresos'?'Egresos':name==='prevIngresos'?'Ingresos año ant.':'Egresos año ant.']}
                     cursor={{fill:'#f8fafc'}}
                   />
