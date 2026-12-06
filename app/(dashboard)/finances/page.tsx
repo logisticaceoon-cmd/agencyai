@@ -942,34 +942,59 @@ export default function FinancesPage() {
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
             {(() => {
               const periodIngresos = chartData.reduce((s,d)=>s+d.ingresos,0)
-              const periodNominas = chartData.reduce((s,d)=>s+(d.nominas||0),0)
-              const periodGastos = chartData.reduce((s,d)=>s+(d.gastos||0),0)
               const periodEgresos = chartData.reduce((s,d)=>s+d.egresos,0)
               const periodGanancia = periodIngresos - periodEgresos
+              const marginPct = periodIngresos > 0 ? (periodGanancia / periodIngresos * 100) : 0
+              const mrr = chartData.length > 0 ? periodIngresos / chartData.length : 0
               const prevIn = chartData.reduce((s,d)=>s+(d.prevIngresos||0),0)
               const prevEg = chartData.reduce((s,d)=>s+(d.prevEgresos||0),0)
               const prevGan = prevIn - prevEg
+              const prevMrr = chartData.length > 0 && prevIn > 0 ? prevIn / chartData.length : 0
               const pct = (curr:number, prev:number) => prev>0 ? Math.round((curr-prev)/prev*100) : null
-              const cards = [
-                {label:'Ingresos del período', value:periodIngresos, prev:prevIn, color:'#16a34a'},
-                {label:'Nóminas', value:periodNominas, prev:0, color:'#7c3aed'},
-                {label:'Gastos del período', value:periodGastos, prev:0, color:'#dc2626'},
-                {label:'Ganancia neta', value:periodGanancia, prev:prevGan, color:periodGanancia>=0?'#2563eb':'#dc2626'},
-              ]
-              return cards.map((k,i)=>(
-                <div key={i} style={{background:'#fff',border:'1px solid #e2e8f0',borderRadius:'10px',padding:'16px 18px'}}>
-                  <p style={{fontSize:'10px',color:'#94a3b8',fontWeight:700,textTransform:'uppercase',letterSpacing:'0.07em',marginBottom:'8px'}}>{k.label}</p>
-                  <p style={{fontSize:'20px',fontWeight:800,color:k.color,fontVariantNumeric:'tabular-nums'}}>${k.value.toLocaleString(undefined,{maximumFractionDigits:0})}</p>
-                  {showComparison && k.prev!==0 && (()=>{
-                    const p = pct(k.value, k.prev)
-                    return p!==null ? (
-                      <p style={{fontSize:'11px',marginTop:'4px',color:p>=0?'#16a34a':'#dc2626'}}>
-                        {p>=0?'▲':'▼'} {Math.abs(p)}% vs año ant.
-                      </p>
-                    ) : null
-                  })()}
+              const bestMonth = chartData.reduce((best,d) => d.ingresos > best.ingresos ? d : best, chartData[0] || {name:'—',ingresos:0,egresos:0})
+              const Trend = ({curr, prev}: {curr:number, prev:number}) => {
+                if (!showComparison || prev===0) return null
+                const p = pct(curr, prev)
+                if (p===null) return null
+                return <p style={{fontSize:'11px',marginTop:'4px',color:p>=0?'#16a34a':'#dc2626'}}>
+                  {p>=0?'▲':'▼'} {Math.abs(p)}% vs año ant.
+                </p>
+              }
+              return (<>
+                {/* Ingresos */}
+                <div style={{background:'var(--bg-neutral)',borderRadius:'8px',padding:'12px 14px'}}>
+                  <p style={{fontSize:'10px',color:'var(--text-secondary)',fontWeight:700,textTransform:'uppercase',letterSpacing:'0.07em',marginBottom:'6px'}}>Ingresos del período</p>
+                  <p style={{fontSize:'20px',fontWeight:700,color:'#16a34a',fontVariantNumeric:'tabular-nums'}}>${periodIngresos.toLocaleString(undefined,{maximumFractionDigits:0})}</p>
+                  <Trend curr={periodIngresos} prev={prevIn} />
                 </div>
-              ))
+                {/* MRR promedio */}
+                <div style={{background:'var(--bg-neutral)',borderRadius:'8px',padding:'12px 14px'}}>
+                  <p style={{fontSize:'10px',color:'var(--text-secondary)',fontWeight:700,textTransform:'uppercase',letterSpacing:'0.07em',marginBottom:'6px'}}>MRR promedio</p>
+                  <p style={{fontSize:'20px',fontWeight:700,color:'#2563eb',fontVariantNumeric:'tabular-nums'}}>${mrr.toLocaleString(undefined,{maximumFractionDigits:0})}</p>
+                  <Trend curr={mrr} prev={prevMrr} />
+                </div>
+                {/* Egresos */}
+                <div style={{background:'var(--bg-neutral)',borderRadius:'8px',padding:'12px 14px'}}>
+                  <p style={{fontSize:'10px',color:'var(--text-secondary)',fontWeight:700,textTransform:'uppercase',letterSpacing:'0.07em',marginBottom:'6px'}}>Egresos del período</p>
+                  <p style={{fontSize:'20px',fontWeight:700,color:'#dc2626',fontVariantNumeric:'tabular-nums'}}>${periodEgresos.toLocaleString(undefined,{maximumFractionDigits:0})}</p>
+                  <Trend curr={periodEgresos} prev={prevEg} />
+                </div>
+                {/* Ganancia neta */}
+                <div style={{background:'var(--bg-neutral)',borderRadius:'8px',padding:'12px 14px'}}>
+                  <p style={{fontSize:'10px',color:'var(--text-secondary)',fontWeight:700,textTransform:'uppercase',letterSpacing:'0.07em',marginBottom:'6px'}}>Ganancia neta</p>
+                  <p style={{fontSize:'20px',fontWeight:700,color:periodGanancia>=0?'#2563eb':'#dc2626',fontVariantNumeric:'tabular-nums'}}>${periodGanancia.toLocaleString(undefined,{maximumFractionDigits:0})}</p>
+                  <p style={{fontSize:'11px',marginTop:'4px',color:'var(--text-secondary)'}}>{marginPct.toFixed(1)}% margen</p>
+                  <Trend curr={periodGanancia} prev={prevGan} />
+                </div>
+                {/* Mejor mes */}
+                {chartData.length > 1 && bestMonth && (
+                  <div style={{background:'#f0fdf4',borderRadius:'8px',padding:'12px 14px',gridColumn:'span 2',border:'0.5px solid #bbf7d0'}}>
+                    <p style={{fontSize:'10px',color:'#15803d',fontWeight:700,textTransform:'uppercase',letterSpacing:'0.07em',marginBottom:'6px'}}>Mejor mes del período</p>
+                    <p style={{fontSize:'18px',fontWeight:700,color:'#14532d'}}>{bestMonth.name}</p>
+                    <p style={{fontSize:'11px',color:'#16a34a',marginTop:'3px'}}>${bestMonth.ingresos.toLocaleString(undefined,{maximumFractionDigits:0})} ingresos · ${bestMonth.egresos.toLocaleString(undefined,{maximumFractionDigits:0})} egresos</p>
+                  </div>
+                )}
+              </>)
             })()}
           </div>
 
