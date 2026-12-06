@@ -85,14 +85,14 @@
    ========================================== */
 
 html {
-  font-size: 14px;
+  font-size: 13px;
 }
 
 body {
   background-color: var(--bg-base);
   color: var(--text-primary);
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 400;
   line-height: 1.5;
   letter-spacing: -0.005em;
@@ -103,7 +103,7 @@ body {
 
 /* Heading hierarchy */
 h1 {
-  font-size: 22px;
+  font-size: 18px;
   font-weight: 700;
   letter-spacing: -0.02em;
   line-height: 1.25;
@@ -111,7 +111,7 @@ h1 {
 }
 
 h2 {
-  font-size: 18px;
+  font-size: 15px;
   font-weight: 600;
   letter-spacing: -0.015em;
   line-height: 1.3;
@@ -119,7 +119,7 @@ h2 {
 }
 
 h3 {
-  font-size: 15px;
+  font-size: 13px;
   font-weight: 600;
   letter-spacing: -0.01em;
   line-height: 1.35;
@@ -127,7 +127,7 @@ h3 {
 }
 
 h4 {
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 600;
   letter-spacing: -0.005em;
   line-height: 1.4;
@@ -135,14 +135,14 @@ h4 {
 }
 
 p {
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 400;
   line-height: 1.55;
   color: var(--text-secondary);
 }
 
 small {
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 400;
   color: var(--text-muted);
 }
@@ -152,34 +152,34 @@ small {
    ========================================== */
 
 .text-title {
-  font-size: 20px;
+  font-size: 17px;
   font-weight: 700;
   letter-spacing: -0.02em;
   color: var(--text-primary);
 }
 
 .text-section {
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 600;
   letter-spacing: -0.005em;
   color: var(--text-primary);
 }
 
 .text-body {
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 400;
   color: var(--text-secondary);
 }
 
 .text-nav-active {
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 500;
   color: var(--blue);
 }
 
 /* Column/field labels — readable but structured */
 .text-label {
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 500;
   letter-spacing: 0.03em;
   text-transform: uppercase;
@@ -187,13 +187,13 @@ small {
 }
 
 .text-muted-sm {
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 400;
   color: var(--text-muted);
 }
 
 .text-metric {
-  font-size: 26px;
+  font-size: 18px;
   font-weight: 700;
   letter-spacing: -0.03em;
   line-height: 1;
@@ -265,14 +265,14 @@ small {
   font-size: 15px;
 }
 .metric-label {
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 500;
   letter-spacing: 0.03em;
   text-transform: uppercase;
   color: var(--text-muted);
 }
 .metric-value {
-  font-size: 28px;
+  font-size: 18px;
   font-weight: 700;
   letter-spacing: -0.03em;
   color: var(--text-primary);
@@ -281,10 +281,10 @@ small {
   font-variant-numeric: tabular-nums;
 }
 .metric-footer { display: flex; align-items: center; gap: 6px; }
-.metric-trend { font-weight: 600; font-size: 13px; }
+.metric-trend { font-weight: 600; font-size: 12px; }
 .metric-trend.up { color: var(--green); }
 .metric-trend.down { color: var(--red); }
-.metric-period { font-size: 12px; color: var(--text-muted); }
+.metric-period { font-size: 11px; color: var(--text-muted); }
 
 /* --- Badges --- */
 .badge {
@@ -293,7 +293,7 @@ small {
   gap: 4px;
   padding: 2px 8px;
   border-radius: var(--radius-full);
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 600;
 }
 .badge-green { background: var(--green-light); color: var(--green); }
@@ -310,7 +310,7 @@ small {
   padding: 8px 16px;
   border-radius: var(--radius-md);
   font-weight: 500;
-  font-size: 14px;
+  font-size: 13px;
   border: none;
   cursor: pointer;
   display: inline-flex;
