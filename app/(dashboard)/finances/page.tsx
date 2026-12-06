@@ -1847,7 +1847,7 @@ export default function FinancesPage() {
                         />
                       </PieChart>
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '7px' }}>
-                        {clientPie.sort((a, b) => b.value - a.value).map((e, i) => (
+                        {[...clientPie].sort((a, b) => b.value - a.value).map((e, i) => (
                           <div key={i} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                             <span style={{ width: '9px', height: '9px', borderRadius: '50%', background: e.color, flexShrink: 0, display: 'inline-block' }} />
                             <span style={{ fontSize: '14px', color: '#334155', fontWeight: 500, flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{e.name}</span>
