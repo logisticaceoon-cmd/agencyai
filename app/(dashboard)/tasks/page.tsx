@@ -158,6 +158,7 @@ export default function TasksPage() {
   const [statusFilter, setStatusFilter] = useState('')
   const [priorityFilter, setPriorityFilter] = useState('')
   const [showMyTasksOnly, setShowMyTasksOnly] = useState(true)
+  const [selectedMemberId, setSelectedMemberId] = useState<string | null>(null)
   const [searchQuery, setSearchQuery] = useState('')
   const [modalOpen, setModalOpen] = useState(false)
   const [editingTask, setEditingTask] = useState<Task | null>(null)
@@ -185,7 +186,8 @@ export default function TasksPage() {
       if (statusFilter) params.set('status', statusFilter)
       if (priorityFilter) params.set('priority', priorityFilter)
       // Si showMyTasksOnly está activo y el usuario es owner/CEO → filtrar solo sus tareas
-      if (showMyTasksOnly && user?.id) params.set('assigned_to', user.id)
+      const filterMember = selectedMemberId ?? (showMyTasksOnly && user?.id ? user.id : null)
+      if (filterMember) params.set('assigned_to', filterMember)
       const res = await cachedFetch(`/api/tasks?${params}`).then(d => ({ ok: true, json: async () => d })).catch(() => ({ ok: false, json: async () => ({}) }))
       if (res.ok) {
         const data = await res.json()
@@ -194,7 +196,7 @@ export default function TasksPage() {
     } finally {
       setLoading(false)
     }
-  }, [statusFilter, priorityFilter, showMyTasksOnly, user?.id])
+  }, [statusFilter, priorityFilter, showMyTasksOnly, selectedMemberId, user?.id])
 
   const loadProjects = useCallback(async () => {
     try {
@@ -483,19 +485,51 @@ export default function TasksPage() {
             </option>
           ))}
         </select>
-        {/* Toggle Mis tareas / Todas — solo visible para owner/CEO */}
+        {/* Member filter pills — visible para owner/CEO */}
         {isCEO && (
-          <button
-            onClick={() => setShowMyTasksOnly(v => !v)}
-            className={[
-              'px-3 py-2 text-sm border rounded-lg flex items-center gap-2 transition-colors',
-              showMyTasksOnly
-                ? 'bg-blue-600 border-blue-600 text-white hover:bg-blue-700'
-                : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-            ].join(' ')}
-          >
-            {showMyTasksOnly ? '👤 Mis tareas' : '👥 Todas'}
-          </button>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+            {/* Todos */}
+            <button
+              onClick={() => { setSelectedMemberId(null); setShowMyTasksOnly(false) }}
+              style={{
+                padding: '5px 12px', borderRadius: '20px', fontSize: '12px', fontWeight: 600,
+                border: selectedMemberId === null && !showMyTasksOnly ? '2px solid #2563eb' : '1px solid #e2e8f0',
+                background: selectedMemberId === null && !showMyTasksOnly ? '#eff6ff' : '#fff',
+                color: selectedMemberId === null && !showMyTasksOnly ? '#2563eb' : '#64748b',
+                cursor: 'pointer', transition: 'all 0.15s',
+              }}
+            >Todos</button>
+            {/* Member pills */}
+            {[{ id: user?.id || '', name: user?.fullName || 'Yo', isMe: true }, ...members.filter(m => m.user_id !== user?.id).map(m => ({ id: m.user_id, name: m.user?.fullName || m.user_id, isMe: false }))].map((m) => {
+              const initials = m.name.split(' ').map((n: string) => n[0]).join('').slice(0,2).toUpperCase()
+              const isActive = selectedMemberId === m.id || (m.isMe && showMyTasksOnly && selectedMemberId === null)
+              const colors = m.isMe
+                ? { bg: '#2563eb', text: '#fff' }
+                : { bg: '#7c3aed', text: '#fff' }
+              return (
+                <button
+                  key={m.id}
+                  onClick={() => { setSelectedMemberId(m.id); setShowMyTasksOnly(false) }}
+                  style={{
+                    display: 'flex', alignItems: 'center', gap: '6px',
+                    padding: '4px 10px 4px 4px', borderRadius: '20px', fontSize: '12px', fontWeight: 600,
+                    border: isActive ? `2px solid ${colors.bg}` : '1px solid #e2e8f0',
+                    background: isActive ? (m.isMe ? '#eff6ff' : '#f5f3ff') : '#fff',
+                    color: isActive ? colors.bg : '#64748b',
+                    cursor: 'pointer', transition: 'all 0.15s',
+                  }}
+                >
+                  <span style={{
+                    width: '22px', height: '22px', borderRadius: '50%',
+                    background: colors.bg, color: colors.text,
+                    display: 'flex', alignItems: 'center', justifyContent: 'center',
+                    fontSize: '10px', fontWeight: 700, flexShrink: 0,
+                  }}>{initials}</span>
+                  {m.isMe ? 'Yo' : m.name.split(' ')[0]}
+                </button>
+              )
+            })}
+          </div>
         )}
         <button
           onClick={() => downloadCSV(filtered.map(t => ({
